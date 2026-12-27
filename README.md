@@ -2,6 +2,14 @@
 
 국내외 기사를 한국어 4컷 만화로 읽고, 궁금한 장면에서 기사 근거를 확인하는 서비스입니다.
 
+## 이전본 안내
+
+[협업 기록](docs/history/README.md)에서 이슈, MR, 검토 의견과 GitLab CI 결과를 확인할 수 있습니다. 과거 커밋의 계정과 운영 주소를 정리해 SHA가 바뀌었습니다.
+
+먼저 화면을 살펴보려면 `frontend`에서 `pnpm install --frozen-lockfile`과 `pnpm dev:feed`를 실행하세요. 기사 원화와 발표자료는 제외했고 모의 화면에는 대체 이미지를 사용합니다. 11편·20편 시연 자료는 별도 입력이 필요합니다.
+
+이전본에서는 GitLab 파이프라인과 기존 배포 스크립트의 실행을 중지했습니다. 아래 공유 DB와 운영 절차는 기존 구조를 설명하는 기록입니다. 서버 주소와 계정이 제공되지 않으므로 기본 로컬 환경을 사용하세요.
+
 ## 로컬 실행
 
 JDK 21과 Node.js 24, pnpm 11을 사용합니다. `JAVA_HOME`은 JDK 폴더로 지정하세요. 기본 DB는 파일형 H2입니다. 개발과 시연은 키 없이 시작할 수 있습니다.
@@ -22,8 +30,8 @@ JDK 21과 Node.js 24, pnpm 11을 사용합니다. `JAVA_HOME`은 JDK 폴더로 �
 
 | 자료 | 입력 경로 | 복원 내용 |
 | --- | --- | --- |
-| 팀 이미지 11편 (GL-ISSUE-070 적용 후) | `../NewsToon-Images-11.zip` 그대로 | 국내 5편, 해외 6편, 원화 44장, 추가 화풍 21세트 84장, 추천 질문 24건 |
-| 시연 20편 (GL-ISSUE-065) | `newstoon-demo-20-variants.zip`을 풀어 `seed/`와 `variants/`가 함께 있는 폴더 | 정책브리핑 19편, Global Voices 1편, 원화 80장, 화풍 9세트 36장, 근거 문서 40건·문단 61개, 추천 질문 60건 |
+| 팀 이미지 11편 ([GL-ISSUE-070](docs/history/issues/GL-ISSUE-070.md) 적용 후) | `../NewsToon-Images-11.zip` 그대로 | 국내 5편, 해외 6편, 원화 44장, 추가 화풍 21세트 84장, 추천 질문 24건 |
+| 시연 20편 ([GL-ISSUE-065](docs/history/issues/GL-ISSUE-065.md)) | `newstoon-demo-20-variants.zip`을 풀어 `seed/`와 `variants/`가 함께 있는 폴더 | 정책브리핑 19편, Global Voices 1편, 원화 80장, 화풍 9세트 36장, 근거 문서 40건·문단 61개, 추천 질문 60건 |
 
 ```powershell
 # 20편 자료 기준. 11편은 setup의 경로를 "../NewsToon-Images-11.zip"으로 바꿉니다.
@@ -34,7 +42,7 @@ node demo.mjs start
 1. 첫 빌드는 인터넷이 필요할 수 있습니다. Maven·pnpm 의존성이 모두 있으면 `setup` 끝에 `--offline`을 붙입니다.
 2. 첫 준비 때 `reader@example.org`와 `admin@example.org`의 시연 암호를 각각 입력하세요. 8자 이상, UTF-8 72바이트 이하입니다. 콘솔 입력이 어렵다면 현재 세션의 `DEMO_READER_PASSWORD`와 `DEMO_ADMIN_PASSWORD`를 사용하고 준비 직후 지웁니다.
 3. `MOCK 준비 완료`가 뜨면 [릴스](http://127.0.0.1:3000/reels)에서 첫 컷을 열고 모아보기, 질문과 인용, 마지막 장의 원문 링크를 확인합니다. 화풍은 준비된 기사에서 전환하세요.
-4. [관리자 로그인](http://127.0.0.1:3000/admin/batch)에서 회원 관리와 공지사항을 확인합니다. GL-ISSUE-070 적용 후 [공지·읽음 시연](docs/api/notices.md)은 공개 4건, 초안 1건, 독자 배지 3건으로 시작합니다. 가상 시청 통계는 GL-ISSUE-068에서 별도로 준비합니다.
+4. [관리자 로그인](http://127.0.0.1:3000/admin/batch)에서 회원 관리와 공지사항을 확인합니다. [GL-ISSUE-070](docs/history/issues/GL-ISSUE-070.md) 적용 후 [공지·읽음 시연](docs/api/notices.md)은 공개 4건, 초안 1건, 독자 배지 3건으로 시작합니다. 가상 시청 통계는 GL-ISSUE-068에서 별도로 준비합니다.
 5. 관리자 배치를 **MOCK**으로 실행해 단계별 이력을 확인합니다. 내장 샘플로 처리하고 공개 피드는 유지합니다. GL-ISSUE-067의 실제 GMS 게시 검증은 별도입니다.
 
 첫 터미널을 열어 두고 다른 터미널에서 저장소 루트로 이동합니다.
