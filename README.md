@@ -1,28 +1,52 @@
 # 뉴스툰 · NewsToon
 
-국내외 기사를 한국어 4컷 만화로 읽고, 궁금한 장면에서 기사 근거를 확인하는 서비스입니다.
+국내외 뉴스를 한국어 네 컷 만화로 읽는 서비스입니다. 만화를 읽다가 궁금한 부분이 생기면 해당 장면에서 원문 근거를 확인할 수 있습니다.
 
-## 이전본 안내
+[팀 저장소](https://github.com/ssafy-16th-song-na/newstoon) · [협업 기록](docs/history/README.md) · [백엔드와 프론트엔드 실행](#개발-서버-개별-실행)
 
-[협업 기록](docs/history/README.md)에서 이슈, MR, 검토 의견과 GitLab CI 결과를 확인할 수 있습니다. 과거 커밋의 계정과 운영 주소를 정리해 SHA가 바뀌었습니다.
+## 화면부터 살펴보기
 
-먼저 화면을 살펴보려면 `frontend`에서 `pnpm install --frozen-lockfile`과 `pnpm dev:feed`를 실행하세요. 기사 원화와 발표자료는 제외했고 모의 화면에는 대체 이미지를 사용합니다. 11편·20편 시연 자료는 별도 입력이 필요합니다.
+Node.js 24와 pnpm 11을 준비한 뒤 저장소 루트에서 실행합니다. 별도 기사 자료와 API 키가 없어도 됩니다.
 
-이전본에서는 GitLab 파이프라인과 기존 배포 스크립트의 실행을 중지했습니다. 아래 공유 DB와 운영 절차는 기존 구조를 설명하는 기록입니다. 서버 주소와 계정이 제공되지 않으므로 기본 로컬 환경을 사용하세요.
+```sh
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev:feed
+```
+
+[예시 피드 열기](http://127.0.0.1:3000/reels) · [피드와 기사 상세 API](docs/api/README.md) · [질문과 근거 조회](docs/api/rag/README.md)
+
+이 모드에서는 예시 데이터와 대체 이미지를 사용합니다. 관리자 화면을 보려면 `frontend`에서 `pnpm demo:batch`를 실행한 뒤 [배치 콘솔](http://127.0.0.1:3220/admin/batch)을 엽니다. 여기서 보이는 성공·실패·재실행은 고정된 응답으로 재현한 결과입니다.
+
+## 맡은 작업
+
+### 실패한 기사가 다음 실행을 막지 않도록 처리하기
+
+AI가 정해진 형식과 다른 응답을 보내면 만화 생성을 마치지 못했습니다. 이때 배치를 다시 실행하면 먼저 선택된 기사의 실패 이력 때문에 다음 기사까지 처리할 수 없었습니다.
+
+이전 실행에서 같은 기사가 실패한 원인을 확인하도록 바꿨습니다. `INVALID_RESPONSE`로 실패한 경우에는 건너뛴 건수를 기록한 뒤 다음 후보를 찾습니다. 별도 재시도가 필요한 경우에는 기존 실행 ID를 남기고 재시도를 요청합니다.
+
+[테스트](backend/src/test/java/io/newstoon/batch/NewsToonCreateJobTest.java#L442-L456)에서는 첫 실행에서 잘못된 응답을 반환합니다. 두 번째 실행에는 기사 두 건을 주고, 실패했던 한 건만 건너뛴 뒤 다음 기사의 네 컷이 생성되고 해당 기사 ID가 저장되는지 확인합니다.
+
+[배치 처리 코드](backend/src/main/java/io/newstoon/batch/NewsToonCreateJob.java#L204-L216) · [변경한 코드와 테스트](https://github.com/ssafy-16th-song-na/newstoon/commit/98b4aa3) · [당시 검토 기록](docs/history/merge-requests/GL-MR-076.md)
+
+### 팀 개발 환경과 배포
+
+팀이 같은 기사와 이미지를 확인할 수 있도록 PostgreSQL과 EC2의 이미지 조회 경로를 연결했습니다. GitLab에서 `main` 브랜치 검증을 마치면 컨테이너 이미지를 ECR에 올리고 EC2에 배포하도록 구성했습니다. GitHub 이관본에서는 이 배포 절차가 실행되지 않습니다.
+
+[PostgreSQL 연동](https://github.com/ssafy-16th-song-na/newstoon/commit/50d9997) · [배포 파이프라인](https://github.com/ssafy-16th-song-na/newstoon/commit/a2db0cc) · [배포와 복구 절차](deploy/ci/README.md)
 
 ## 로컬 실행
 
-JDK 21과 Node.js 24, pnpm 11을 사용합니다. `JAVA_HOME`은 JDK 폴더로 지정하세요. 기본 DB는 파일형 H2입니다. 개발과 시연은 키 없이 시작할 수 있습니다.
+백엔드를 함께 실행할 때는 JDK 21과 Node.js 24, pnpm 11이 필요합니다. `JAVA_HOME`은 JDK 폴더로 지정합니다. 기본 DB는 파일형 H2입니다. 기사 원화와 발표 자료는 GitHub에 포함하지 않았습니다. 아래에서 11편 또는 20편을 불러오는 절차에는 별도 시연 자료가 필요합니다.
 
 | 목적 | 실행 위치와 명령 | 데이터 |
 | --- | --- | --- |
-| [독자와 관리자 시연](#시연-환경-한-번에-준비하기) | 저장소 루트에서 `node demo.mjs setup <자료 경로>` | 시연용 H2와 계정, 외부 호출 차단 |
-| [EC2 공유 환경에서 개발](#ec2-팀-개발-환경) | 팀용 YAML을 복사한 후 백엔드에 `postgres,pg-remote` 적용, 프론트는 `pnpm dev` | 공유 PostgreSQL과 HTTPS 이미지 사용, 변경 사항은 팀 전체에 반영 |
-| [기사 11편으로 개발](#팀-테스트-데이터-11편) | 루트에서 `node scripts/seed.mjs setup` 후 [두 서버 실행](#개발-서버-개별-실행) | 개발용 H2에 기사와 이미지 등록 |
 | 프론트 화면만 확인 | `frontend/`에서 `pnpm dev:feed` | 3000 포트에서 예시 피드와 임시 계정 사용 |
 | 관리자 배치 화면만 확인 | `frontend/`에서 `pnpm demo:batch` | [3220 포트](http://127.0.0.1:3220/admin/batch)에서 성공·실패·재실행을 고정 응답으로 재현 |
-
-프론트만 실행할 때도 먼저 `frontend/`에서 `pnpm install --frozen-lockfile`을 실행하세요. 자료가 없다면 화면 확인부터 시작할 수 있습니다.
+| [독자와 관리자 시연](#시연-환경-한-번에-준비하기) | 저장소 루트에서 `node demo.mjs setup <자료 경로>` | 시연용 H2와 계정, 외부 호출 차단 |
+| [기사 11편으로 개발](#팀-테스트-데이터-11편) | 루트에서 `node scripts/seed.mjs setup` 후 [두 서버 실행](#개발-서버-개별-실행) | 개발용 H2에 기사와 이미지 등록 |
+| [기존 EC2 팀 환경](#ec2-팀-개발-환경) | 프로젝트 당시 연결 방식과 제약 | 이관본에는 운영 주소와 계정이 제공되지 않음 |
 
 ## 시연 환경 한 번에 준비하기
 
@@ -58,38 +82,6 @@ node demo.mjs stop
 
 - 자료를 교체하거나 처음 상태로 돌아가려면 종료 후 `node demo.mjs reset`을 실행하고 다시 준비합니다. 전용 폴더 `data/newstoon-demo/`는 `data/newstoon-demo.backup-<고유 ID>`로 이동합니다. 백업에는 계정 해시가 포함되므로 공유하지 마세요.
 - H2를 사용 중인 도구를 닫고 포트와 ZIP 경로를 확인하세요. 비정상 종료 후에는 준비 작업과 서버가 모두 종료되고 두 포트가 비었을 때만 `data/.newstoon-demo.lock`을 다른 이름으로 옮깁니다.
-
-## EC2 팀 개발 환경
-
-기본 `local` 프로필은 H2를 사용합니다. EC2 안에서 실행하는 `postgres` 프로필은 `127.0.0.1:5432/newstoon`과 `/etc/newstoon/postgres_password`를 사용하고 시작할 때 서비스 및 배치 테이블을 초기화합니다. 데이터와 업로드는 자동 이전되지 않습니다. 배치 복구가 실행되므로 같은 DB에 쓰기 서버를 동시에 여러 대 띄우지 마세요.
-
-PC에서 **EC2 PostgreSQL의 8080 포트**에 연결하려면 승인된 로컬 인증 파일과 신뢰할 수 있는 경로로 확인한 서버 인증서가 필요합니다. 비밀번호 파일의 기본 위치는 `~/.newstoon/postgres_password`입니다. 별도 디렉터리를 쓰려면 `NEWSTOON_PG_SECRET_DIR`에 폴더 경로를 지정하세요. 인증 파일은 저장소 밖에서 관리합니다. DB 포트와 로컬 웹 서버의 HTTP 포트는 별개입니다.
-
-**팀 개발 환경 최초 설정** 시 승인된 DB 비밀번호 파일과 검증한 서버 인증서를 각각 `~/.newstoon/postgres_password`와 `~/.newstoon/server.crt`에 둡니다. 저장소 루트에서 [팀용 YAML](backend/config/application-pg-remote.example.yml)을 한 번 복사합니다. 이 설정에는 EC2 DB 주소와 공개 이미지 원본 주소가 들어 있습니다. 개인 설정은 Git과 실행 JAR에서 제외됩니다.
-
-```powershell
-if (!(Test-Path backend/config/application-pg-remote.yml)) {
-    Copy-Item backend/config/application-pg-remote.example.yml backend/config/application-pg-remote.yml
-}
-```
-
-기존 설정이 있다면 예시의 `NEWSTOON_MEDIA_ORIGIN`만 반영합니다. 인증서를 다른 경로에 두었다면 `NEWSTOON_PG_SSL_CERT`를 수정하세요. 호스트가 바뀌면 새 인증서와 일치하는 DB 주소 및 공개 HTTPS 주소를 확인합니다.
-
-`backend/`에서 `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=postgres,pg-remote"`를 실행합니다. IntelliJ에서는 작업 디렉터리를 `backend/`로 지정하고 활성 프로필을 `postgres,pg-remote`로 선택합니다. 프로그램 인수의 JDBC URL은 제거해야 설정 파일이 적용됩니다.
-
-이 프로필은 기존 스키마에 읽기·쓰기로 연결합니다. 서버 시작 시 스키마를 초기화하거나 다른 서버의 배치를 복구하지 않습니다. DB에는 [PostgreSQL 스키마](backend/src/main/resources/db/schema-postgresql.sql)의 `view_event.sub_micro_nanos` 열까지 준비되어 있어야 합니다. H2로 돌아가려면 `local` 프로필로 재시작하세요.
-
-이미지는 [EC2의 공개 이미지 API](deploy/media/README.md)에서 읽습니다. 이 모드에서는 PC의 이미지 게시가 차단됩니다. 배치 생성과 팀 자료 등록은 서버 담당자가 진행합니다. 원본 주소를 생략하면 PC의 `NEWSTOON_UPLOAD_ROOT`를 사용하므로 파일이 없는 기사는 피드에서 제외됩니다.
-
-**읽기 전용 연결 확인**은 `backend/`에서 다음 PowerShell 명령을 실행하세요. 테스트는 위 개인 설정을 자동으로 읽지 않으므로 같은 호스트와 인증서 경로를 지정합니다.
-
-```powershell
-$env:NEWSTOON_PG_HOST = 'db.example.invalid'
-$env:NEWSTOON_PG_SSL_CERT = "$HOME\.newstoon\server.crt"
-.\mvnw.cmd "-Dtest=PostgresConnectionIT" test
-```
-
-이 검사는 기본 테스트에서 제외됩니다. `postgres,pg-check`로 Spring 데이터 소스만 띄워 서버 인증서와 호스트, TLS, SCRAM 채널 바인딩, 읽기 전용 세션과 `SELECT 1`을 확인합니다. 웹 서버와 배치, 스키마 초기화는 실행하지 않습니다.
 
 ## 팀 테스트 데이터 11편
 
@@ -144,3 +136,41 @@ pnpm dev
 | 운영 기능 | [인증·회원](docs/api/auth.md) · [공지](docs/api/notices.md) · [시청 통계](docs/api/statistics/README.md) · [배치 콘솔과 API](docs/api/admin-console.md) |
 | 생성과 비용 | [생성 규격과 프롬프트](docs/comic-generation/README.md) · [수집과 배치](docs/news-toon-batch.md) · [키 설정과 GMS 호환성](docs/gms-compatibility.md) · [사용량](docs/ai-usage.md) |
 | 협업과 테스트 | [브랜치·MR·CI 절차](docs/development-workflow.md) · [EC2 자동 배포와 복구](deploy/ci/README.md) · 백엔드 `backend/ → .\mvnw.cmd verify` · 프론트 `frontend/ → pnpm test`, `pnpm build` |
+
+## GitLab에서 이전한 자료
+
+[협업 기록](docs/history/README.md)에서 이슈, MR, 검토 의견과 GitLab CI 결과를 확인할 수 있습니다. 과거 커밋의 계정과 운영 주소를 정리해 SHA가 바뀌었습니다.
+
+당시 사용한 GitLab 파이프라인과 배포 스크립트는 GitHub 이관본에서 실행되지 않습니다. 아래의 공유 DB와 운영 절차는 팀에서 개발하던 당시의 구성입니다. 로컬에서는 위의 H2 환경을 사용하세요.
+
+## EC2 팀 개발 환경
+
+기본 `local` 프로필은 H2를 사용합니다. EC2 안에서 실행하는 `postgres` 프로필은 `127.0.0.1:5432/newstoon`과 `/etc/newstoon/postgres_password`를 사용하고 시작할 때 서비스 및 배치 테이블을 초기화합니다. 데이터와 업로드는 자동 이전되지 않습니다. 배치 복구가 실행되므로 같은 DB에 쓰기 서버를 동시에 여러 대 띄우지 마세요.
+
+PC에서 **EC2 PostgreSQL의 8080 포트**에 연결하려면 승인된 로컬 인증 파일과 신뢰할 수 있는 경로로 확인한 서버 인증서가 필요합니다. 비밀번호 파일의 기본 위치는 `~/.newstoon/postgres_password`입니다. 별도 디렉터리를 쓰려면 `NEWSTOON_PG_SECRET_DIR`에 폴더 경로를 지정하세요. 인증 파일은 저장소 밖에서 관리합니다. DB 포트와 로컬 웹 서버의 HTTP 포트는 별개입니다.
+
+**팀 개발 환경 최초 설정** 시 승인된 DB 비밀번호 파일과 검증한 서버 인증서를 각각 `~/.newstoon/postgres_password`와 `~/.newstoon/server.crt`에 둡니다. 저장소 루트에서 [팀용 YAML](backend/config/application-pg-remote.example.yml)을 한 번 복사합니다. 공개된 예시의 주소는 대체 값입니다. 실제 팀 환경의 주소와 인증 정보는 저장소에서 제공하지 않습니다. 개인 설정은 Git과 실행 JAR에서 제외됩니다.
+
+```powershell
+if (!(Test-Path backend/config/application-pg-remote.yml)) {
+    Copy-Item backend/config/application-pg-remote.example.yml backend/config/application-pg-remote.yml
+}
+```
+
+기존 설정이 있다면 예시의 `NEWSTOON_MEDIA_ORIGIN`만 반영합니다. 인증서를 다른 경로에 두었다면 `NEWSTOON_PG_SSL_CERT`를 수정하세요. 호스트가 바뀌면 새 인증서와 일치하는 DB 주소 및 공개 HTTPS 주소를 확인합니다.
+
+`backend/`에서 `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=postgres,pg-remote"`를 실행합니다. IntelliJ에서는 작업 디렉터리를 `backend/`로 지정하고 활성 프로필을 `postgres,pg-remote`로 선택합니다. 프로그램 인수의 JDBC URL은 제거해야 설정 파일이 적용됩니다.
+
+이 프로필은 기존 스키마에 읽기·쓰기로 연결합니다. 서버 시작 시 스키마를 초기화하거나 다른 서버의 배치를 복구하지 않습니다. DB에는 [PostgreSQL 스키마](backend/src/main/resources/db/schema-postgresql.sql)의 `view_event.sub_micro_nanos` 열까지 준비되어 있어야 합니다. H2로 돌아가려면 `local` 프로필로 재시작하세요.
+
+이미지는 [EC2의 공개 이미지 API](deploy/media/README.md)에서 읽습니다. 이 모드에서는 PC의 이미지 게시가 차단됩니다. 배치 생성과 팀 자료 등록은 서버 담당자가 진행합니다. 원본 주소를 생략하면 PC의 `NEWSTOON_UPLOAD_ROOT`를 사용하므로 파일이 없는 기사는 피드에서 제외됩니다.
+
+**읽기 전용 연결 확인**은 `backend/`에서 다음 PowerShell 명령을 실행하세요. 테스트는 위 개인 설정을 자동으로 읽지 않으므로 같은 호스트와 인증서 경로를 지정합니다.
+
+```powershell
+$env:NEWSTOON_PG_HOST = 'db.example.invalid'
+$env:NEWSTOON_PG_SSL_CERT = "$HOME\.newstoon\server.crt"
+.\mvnw.cmd "-Dtest=PostgresConnectionIT" test
+```
+
+이 검사는 기본 테스트에서 제외됩니다. `postgres,pg-check`로 Spring 데이터 소스만 띄워 서버 인증서와 호스트, TLS, SCRAM 채널 바인딩, 읽기 전용 세션과 `SELECT 1`을 확인합니다. 웹 서버와 배치, 스키마 초기화는 실행하지 않습니다.
